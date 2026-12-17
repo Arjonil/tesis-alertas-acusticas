@@ -2,9 +2,9 @@
 
 > **Para revisar las fuentes completas:** si las carpetas `comparacion`, `cierre_oe2`, etc. no aparecen en tu copia, están dentro de `fuentes_experimentos.zip`. Extrae ese ZIP en la misma carpeta con `Expand-Archive .\fuentes_experimentos.zip -DestinationPath . -Force` (PowerShell). Si descargaste la entrega con esas carpetas ya presentes, puedes omitir este paso. El programa base del panel también está visible como archivos individuales.
 
-Código y evidencias del avance de Arturo Díaz Pretell, al 12 de noviembre de 2026.
+Código y evidencias de la tesis de Arturo Díaz Pretell. Incluye los experimentos documentados en noviembre y el prototipo de dos nodos verificado en diciembre de 2026.
 
-El proyecto estudia cómo reconocer **gritos y llantos frente a otros sonidos** y comunicar avisos con su zona de origen. La detección de una vocalización no demuestra que exista una agresión. Se publican resultados de desarrollo en computadora; las pruebas del sistema físico completo siguen pendientes.
+El proyecto estudia cómo reconocer **gritos y llantos frente a otros sonidos** y comunicar avisos con su zona de origen. La detección de una vocalización no demuestra que exista una agresión. El repositorio incluye los resultados de desarrollo en computadora y las fuentes de la integración probada en banco.
 
 ## Qué funciona y qué falta
 
@@ -13,11 +13,30 @@ El proyecto estudia cómo reconocer **gritos y llantos frente a otros sonidos** 
 | Datos de desarrollo v1 | 6.295 archivos identificados: 5.040 train y 1.255 val; manifiesto y huellas incluidos. |
 | Comparación en computadora | Regresión logística, Extra Trees, SVM RBF y CatBoost; ensayo YAMNet + SVM y comparación controlada con/sin 11 fondos FSD50K terminados. |
 | Nueva revisión de 30 fondos | Provisional: 23 candidatos, seis apartados y un caso retenido adicional. Ninguno incorporado a v1. |
-| Panel base | Demostración local, recepción HTTP de metadatos y reconocimiento de avisos; lectura limitada a la computadora receptora. |
-| ESP32-S3 | Fuentes históricas de detector disponibles. Falta comprobar la fuente entrenada actual del equipo del estudiante, la captura del micrófono, dos nodos y la integración. |
+| Panel local | Recepción HTTP de metadatos, historial, atención y comentarios desde la computadora receptora. Se conserva el panel base de noviembre para reproducir ese avance. |
+| ESP32-S3 | Captura I2S, clasificador local y envío al panel comprobados con dos nodos en la prueba de banco. |
 | Acceso desde varias computadoras | Diseño previsto: navegador → panel autenticado en un equipo receptor de la red. Habilitación y prueba pendientes. |
 
 **No se implementó una LSTM.** SVM y CatBoost son clasificadores; YAMNet se utilizó como red convolucional preentrenada para extraer características. El búfer temporal de audio es memoria de trabajo, no una arquitectura de aprendizaje de memoria a corto y largo plazo.
+
+## Prueba de banco con dos nodos ESP32-S3
+
+El 17 de diciembre de 2026 se comprobó el envío de avisos desde los dos nodos hasta el panel local. En un tramo del registro del Nodo 2 se generaron 11 alertas de llanto. El panel confirmó 9 y los otros 2 intentos agotaron el tiempo de conexión. Estos recuentos describen esa prueba de banco.
+
+### Receptor y panel en Windows
+
+1. Ejecuta `Iniciar_receptor.cmd` desde la raíz. El iniciador usa Python 3.12 de 64 bits, pide el token del receptor y guarda los avisos en `resultados/`.
+2. Abre `http://127.0.0.1:8000` en la computadora receptora. El panel registra avisos por zona y permite marcar su atención y añadir comentarios.
+3. Conecta la computadora y los dos nodos a la misma red. Si el equipo receptor usa un firewall, permite TCP de entrada al puerto local 8000 desde las IP de los dos ESP32.
+
+### Firmware
+
+1. Abre `nodo_esp32/` en una terminal de ESP-IDF 6.1. En una copia nueva, ejecuta `idf.py set-target esp32s3`.
+2. En `idf.py menuconfig` → **Nodo acústico de tesis**, configura el número de nodo y zona (1 o 2), la captura I2S y el envío Wi-Fi. Mantén el umbral de 65 % y activa **Llanto reforzado (prueba de banco)** para reproducir los ajustes de la prueba.
+3. Introduce el SSID, la clave y el token del receptor. Usa `http://<IP-de-la-PC>:8000/api/alertas` como URL de destino, sustituyendo el marcador por la IP de la computadora en esa red.
+4. Graba cada placa con `idf.py -p COMx flash`, usando su puerto real. Abre el monitor con `idf.py -p COMx monitor --no-reset`. Reproduce un audio de prueba y comprueba la confirmación en el monitor y la zona en el historial del panel.
+
+El micrófono INMP441 usa SCK en GPIO 4, WS en GPIO 5 y SD en GPIO 6. El firmware clasifica localmente y transmite los metadatos de los avisos.
 
 ## Resultados comprobados
 
@@ -91,6 +110,8 @@ La igualdad de resultados entre plataformas no se garantiza bit a bit. Cambiar d
 | `comparacion/`, `comparacion_fondos/` | Comparaciones y modelos para computadora. |
 | `ensayo_yamnet/`, `ajuste_yamnet/`, `comparar_fsd/` | Transferencia de representaciones y ensayos controlados. |
 | `cierre_oe2/` | Manifiesto v1, protocolo de datos y programa de revisión; la nueva revisión permanece provisional. |
+| `nodo_esp32/` | Firmware probado con ESP32-S3, micrófono I2S y ajuste de llanto reforzado. |
+| `avance_receptor/`, `Iniciar_receptor.cmd` | Receptor HTTP, panel local con comentarios y herramientas para analizar las pruebas. |
 | `firmware_base_sintetica/` | **Referencia histórica con pesos sintéticos**, claramente identificada. No es el modelo entrenado actual del estudiante. |
 | `docs/` | Resultados, procedencia y explicación de componentes. |
 | `publicar_github.py` | Publicación de esta carpeta como repositorio público nuevo, mediante una cuenta GitHub autenticada y con la opción explícita `--publicar`. |

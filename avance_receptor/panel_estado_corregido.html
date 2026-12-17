@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alertas acústicas por zona</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f1f5fa;color:#1c3048;--line:#d7e2ee;--blue:#075587;--dim:#495e74;--pending:#fff8e8}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:34px 22px 55px}header,.section-head,.toolbar,.settings,.pages{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.section-head{justify-content:space-between}header{margin-bottom:22px}h1{margin:0 0 4px;font-size:clamp(1.7rem,5vw,2.5rem);letter-spacing:-.03em}h2{margin:0;font-size:1.22rem}h3{margin:0 0 4px;font-size:1rem}p{margin:.35rem 0;color:var(--dim);line-height:1.45}section{background:#fff;border:1px solid var(--line);border-radius:17px;margin:16px 0;padding:19px 22px;box-shadow:0 2px 8px #1b385a08}
+button,input,select,textarea{font:inherit;color:inherit}button,select,input[type=date],input[type=text],textarea{border:1px solid #93a9bf;border-radius:8px;background:#fff;padding:8px 10px}button,select,input[type=checkbox],summary{cursor:pointer}button:not(:disabled):hover,summary:hover{background:#eaf3fa}button.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:650}button.primary:hover{background:#064773}button:disabled{opacity:.52;cursor:default}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2085c8;outline-offset:2px}small,.meta{color:var(--dim)}[hidden]{display:none!important}
+.badge{background:#eaf2fb;color:#204e73;padding:7px 10px;border-radius:8px;font-weight:650}.badge.demo{background:#fff1d3;color:#734b09}.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:10px;margin:14px 0 0}.node{border:1px solid var(--line);background:#f7fafd;border-radius:10px;padding:13px;overflow-wrap:anywhere}.node button{margin-top:8px}.node-status{display:block;margin:5px 0 0}.active{color:#176140}.settings{padding:10px 0;gap:12px 20px}.settings label{display:flex;align-items:center;gap:7px}.available{min-height:1.3em}
+.toolbar{margin:12px 0;align-items:end}.field{display:grid;gap:4px;font-size:.91rem}.counter{white-space:nowrap;background:#eaf3fc;color:#194c75;border-radius:8px;padding:8px 11px;font-size:.93rem}.scroll{overflow:auto;padding-bottom:3px}
+table{width:100%;min-width:640px;table-layout:fixed;border-collapse:collapse;text-align:left}
+.date-column{width:26%}.zone-column,.class-column{width:11%}.device-column{width:17%}.state-column{width:23%}.comment-column{width:12%}
+td,th{border-bottom:1px solid var(--line);padding:10px 9px;vertical-align:middle}
+th{background:#eef5fc;color:#2e4d69;font-size:.87rem}
+.action-column{text-align:center}.pending{background:var(--pending)}.record-name{overflow-wrap:anywhere}
+.state-actions{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;justify-items:start;gap:6px;max-width:8.25rem;margin-inline:auto;text-align:left}
+.comment-actions{display:flex;align-items:center;justify-content:center}
+.state-label{white-space:nowrap;font-weight:600;font-size:.95rem}
+.icon-button{--icon-surface:#fff;position:relative;display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;padding:0;border-radius:7px;line-height:1}
+.icon-button:hover,.icon-button[aria-expanded=true]{--icon-surface:#eaf3fa}
+.icon-button[aria-expanded=true]{background:#eaf3fa;border-color:var(--blue)}
+.change-icon{font-size:1.15rem;line-height:1}
+.message-icon{width:15px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;margin-bottom:3px}
+.message-icon::after{content:"";position:absolute;bottom:-4px;left:2px;width:4px;height:4px;background:var(--icon-surface);border-bottom:1.5px solid currentColor;border-left:1.5px solid currentColor;transform:skewY(-37deg)}
+.icon-button.has-comment{--icon-surface:var(--blue);background:var(--icon-surface);color:#fff;border-color:var(--icon-surface)}
+button.icon-button.has-comment:not(:disabled):hover,.icon-button.has-comment[aria-expanded=true]{--icon-surface:#064773;background:var(--icon-surface);border-color:var(--icon-surface)}
+.has-comment .message-icon::before{content:"";position:absolute;top:2px;left:2px;width:7px;height:1px;background:currentColor;box-shadow:0 3px currentColor}
+.alert-popup{position:fixed;z-index:5;width:max-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:8px;border:1px solid #a9bdcf;border-radius:10px;background:#fff;box-shadow:0 8px 24px #162d4d2b}
+.alert-popup[data-mode="preview"],.alert-popup[data-mode="comment"]{width:320px;padding:12px}
+.choice-buttons{display:flex;gap:6px}.choice-buttons .icon-button{font-size:1.15rem;font-weight:650}
+#mark-attended{color:#176140}#mark-unattended{color:#9c353b}
+.comment-preview{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto}
+.comment-form{display:grid;gap:9px}.comment-form label{font-size:.91rem;font-weight:650}
+.comment-form textarea{width:100%;min-height:84px;max-height:35vh;resize:vertical}
+.comment-form .toolbar{justify-content:flex-end;margin:0;gap:7px}.comment-form .toolbar button{padding:6px 9px}
+.pages{justify-content:center;gap:6px;margin-top:14px}.pages button{padding:5px 10px}.pages [aria-current=page]{background:#e5f0fa;border-color:#176297;font-weight:700}.page-label{text-align:center;font-size:.87rem;margin-top:10px}.notice{background:#dff0fb;color:#13385a;border:1px solid #8bb4d6;padding:10px 13px;border-radius:10px;margin-bottom:15px}
+dialog{border:1px solid #9db0c1;border-radius:14px;padding:22px;width:min(470px,calc(100% - 26px));box-shadow:0 16px 45px #162d4d35}dialog::backdrop{background:#203b5870}dialog form{display:grid;gap:12px}textarea{resize:vertical;min-height:85px}dialog .toolbar{justify-content:end;margin:0}
+@media(max-width:600px){main{padding:21px 12px 35px}section{padding:15px 13px}.nodes{grid-template-columns:1fr}header{align-items:start}.scroll{margin-right:-5px}}
+</style>
+</head>
+<body>
+<main>
+  <header><div><h1>Alertas acústicas por zona</h1><p>Historial de avisos y estado de los dispositivos.</p></div><span id="mode" class="badge">Iniciando</span></header>
+  <p id="notice" role="status" class="notice" hidden></p>
+  <section aria-labelledby="nodes-heading">
+    <div class="section-head"><h2 id="nodes-heading">Dispositivos</h2><small id="connection" role="status"></small></div>
+    <div class="nodes" id="nodes"></div>
+  </section>
+  <section aria-labelledby="history-heading">
+    <div class="section-head"><h2 id="history-heading">Historial de alertas</h2><strong class="counter" id="daily" aria-live="polite"></strong></div>
+    <div class="settings">
+      <label><input type="checkbox" id="save-local"> Guardar el historial en este navegador</label>
+      <label><input type="checkbox" id="notifications"> Avisarme de nuevas alertas</label>
+    </div>
+    <p class="meta available" id="options-status" role="status"></p>
+    <div class="toolbar">
+      <label class="field" for="date">Fecha <input type="date" id="date"></label>
+      <button type="button" id="today">Hoy</button>
+      <button type="button" id="all-dates">Todas las fechas</button>
+      <label class="field" for="status-filter">Estado <select id="status-filter"><option value="all">Todos</option><option value="pending">No atendidas</option><option value="attended">Atendidas</option></select></label>
+      <label class="field" for="comment-filter">Comentarios <select id="comment-filter"><option value="all">Todos</option><option value="with">Con comentario</option><option value="without">Sin comentario</option></select></label>
+    </div>
+    <div class="scroll" id="history-scroll"><table>
+      <colgroup><col class="date-column"><col class="zone-column"><col class="class-column"><col class="device-column"><col class="state-column"><col class="comment-column"></colgroup>
+      <thead><tr><th scope="col">Fecha y hora de Lima</th><th scope="col">Zona</th><th scope="col">Aviso</th><th scope="col">Dispositivo</th><th scope="col" class="action-column">Atención</th><th scope="col" class="action-column">Comentario</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table></div>
+    <p class="page-label" id="page-label" aria-live="polite"></p>
+    <nav class="pages" id="pages" aria-label="Páginas del historial"></nav>
+  </section>
+  <section id="pruebas" aria-labelledby="test-heading" hidden>
+    <h2 id="test-heading">Pruebas</h2>
+    <div class="toolbar" id="demo-buttons" hidden>
+      <label class="field" for="demo-zone">Zona de prueba <select id="demo-zone"><option value="zona-1">Zona 1</option><option value="zona-2">Zona 2</option></select></label>
+      <label class="field" for="demo-pattern">Señal <select id="demo-pattern"><option value="grito">Grito</option><option value="llanto">Llanto</option><option value="contraste">Otros sonidos</option></select></label>
+      <button class="primary" type="button" id="demo-alert">Simular alerta</button>
+      <button type="button" id="demo-heartbeat">Simular señal del segundo nodo</button>
+    </div>
+    <form id="wav-form" class="toolbar" hidden>
+      <label class="field" for="wav-zone">Zona del archivo<select id="wav-zone"><option value="zona-1">Zona 1</option><option value="zona-2">Zona 2</option></select></label>
+      <label class="field" for="wav">Audio WAV<input type="file" id="wav" accept=".wav,audio/wav" required></label>
+      <button class="primary" type="submit">Analizar WAV</button>
+    </form>
+    <p id="test-status" role="status"></p>
+  </section>
+</main>
+<div id="alert-popup" class="alert-popup" hidden>
+  <div id="status-options" class="choice-buttons" role="group" aria-label="Cambiar atención" hidden>
+    <button type="button" id="mark-attended" class="icon-button" aria-label="Marcar como atendida" title="Marcar como atendida"><span aria-hidden="true">✓</span></button>
+    <button type="button" id="mark-unattended" class="icon-button" aria-label="Marcar como no atendida" title="Marcar como no atendida"><span aria-hidden="true">×</span></button>
+  </div>
+  <p id="comment-preview" role="tooltip" class="comment-preview" hidden></p>
+  <form id="comment-form" class="comment-form" aria-labelledby="comment-label" hidden>
+    <label id="comment-label" for="comment-editor">Comentario del aviso</label>
+    <textarea id="comment-editor" maxlength="500" rows="3"></textarea>
+    <div class="toolbar"><button type="button" id="cancel-comment">Cancelar</button><button type="submit" class="primary">Guardar</button></div>
+  </form>
+</div>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title"></h2>
+    <label id="edit-label"></label>
+    <div id="edit-field"></div>
+    <div class="toolbar"><button type="button" id="cancel-edit">Cancelar</button><button class="primary" type="submit">Guardar</button></div>
+  </form>
+</dialog>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const fileMode = !['http:', 'https:'].includes(location.protocol) || location.pathname.endsWith('.html');
+const storageKey = 'tesis.panel.v3.' + (fileMode ? 'demostracion' : 'receptor');
+const pageSize = 20;
+const configuredNodes = { 'esp32-1':'Nodo 1', 'esp32-2':'Nodo 2' };
+const lima = 'America/Lima';
+const dateKeyFormat = new Intl.DateTimeFormat('en-CA', {timeZone:lima,year:'numeric',month:'2-digit',day:'2-digit'});
+const dateText = new Intl.DateTimeFormat('es-PE', {timeZone:lima,dateStyle:'short',timeStyle:'short'});
+const ui = { page:1, connected:false, source:fileMode?'archivo':null, demoNode:0 };
+const lastEvent = new Map(), presence = new Map();
+let nodesWithReceivedAlerts = new Set();
+let editingNode = null, wasConnected = false, readInProgress = false, pointerDown = false, historyChanged = false;
+const alertPopup = get('alert-popup');
+let popupContext = null, popupTimer = 0;
+
+function readSaved() {
+  try { return JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; }
+  catch { return {}; }
+}
+const saved = readSaved();
+const labels = new Map(Object.entries(saved.labels || {}).filter(([, value]) => typeof value === 'string'));
+const records = new Map();
+let saveHistory = saved.saveHistory === true;
+let alertNotifications = false;
+const validEvent = event => event && typeof event.id === 'string' && typeof event.nodo === 'string' &&
+  typeof event.zona === 'string' && ['grito','llanto'].includes(event.categoria) && Number.isFinite(Date.parse(event.recibido));
+const hasComment = alert => typeof alert.comment === 'string' && alert.comment.trim() !== '';
+if (saveHistory && Array.isArray(saved.alerts)) {
+  for (const event of saved.alerts) if (validEvent(event)) records.set(event.id, event);
+}
+
+function dateKey(time) {
+  const parts = Object.fromEntries(dateKeyFormat.formatToParts(new Date(time)).map(p=>[p.type,p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+const titleCase = name => name.charAt(0).toUpperCase() + name.slice(1);
+const zoneName = value => /^zona-\d+$/.test(value) ? `Zona ${value.slice(5)}` : value;
+const nodeName = id => labels.get(id) || (Object.hasOwn(configuredNodes,id) ? configuredNodes[id] : id);
+const text = (id, value) => { if (get(id).textContent !== value) get(id).textContent = value; };
+function node(tag, value, parent) {
+  const element = document.createElement(tag);
+  if (value != null) element.textContent = value;
+  if (parent) parent.append(element);
+  return element;
+}
+function button(label, action, parent) {
+  const element = node('button', label, parent);
+  element.type = 'button';
+  element.addEventListener('click', action);
+  return element;
+}
+function storeLocal() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({saveHistory,labels:Object.fromEntries(labels),alerts:saveHistory?[...records.values()]:[]}));
+    return true;
+  } catch {
+    text('options-status', 'El navegador no pudo guardar los cambios. Siguen disponibles en esta pestaña.');
+    return false;
+  }
+}
+function notice(value) {
+  text('notice', value);
+  get('notice').hidden = false;
+}
+function announce(event) {
+  if (!alertNotifications) return;
+  const body = `${titleCase(event.categoria)} en ${zoneName(event.zona)} · ${nodeName(event.nodo)}`;
+  notice(`Nueva alerta. ${body}`);
+  if (window.isSecureContext && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try { new Notification('Nueva alerta acústica', {body,tag:event.id}); } catch { /* The notice remains visible in the panel. */ }
+  }
+}
+
+function ingest(items, announceNew) {
+  let changed = false;
+  for (const event of items) {
+    if (!validEvent(event)) continue;
+    const existing = records.get(event.id);
+    if (!existing) {
+      records.set(event.id, {...event,attended:false,comment:''});
+      changed = true;
+      if (announceNew) announce(event);
+    }
+    const recorded = Date.parse(event.recibido);
+    if (!lastEvent.has(event.nodo) || recorded > lastEvent.get(event.nodo)) lastEvent.set(event.nodo, recorded);
+  }
+  if (changed) {
+    if (saveHistory) storeLocal();
+    if (pointerDown || popupContext) historyChanged=true;
+    else renderHistory();
+  }
+}
+for (const item of records.values()) {
+  const time = Date.parse(item.recibido);
+  lastEvent.set(item.nodo, Math.max(time,lastEvent.get(item.nodo) || 0));
+}
+
+function displayNodeStatus(id) {
+  const last = presence.get(id);
+  const preview = fileMode || ui.source === 'sintetico';
+  if (!preview && !ui.connected) return 'Conexión sin verificar';
+  if (last != null) {
+    const isRecent = Date.now() - last <= 60000;
+    if (isRecent) return preview ? 'Activo en la simulación' : 'Activo';
+    return preview ? 'Sin señal reciente en la simulación' : 'Sin señal reciente';
+  }
+  if (preview) return 'Sin señal simulada';
+  if (nodesWithReceivedAlerts.has(id)) return 'Envío verificado';
+  return 'Conexión sin verificar';
+}
+function renderNodes() {
+  const container = get('nodes');
+  const ids = new Set([...Object.keys(configuredNodes),...labels.keys(),...lastEvent.keys(),...presence.keys()]);
+  for (const id of ids) {
+    let card = [...container.children].find(element => element.dataset.node === id);
+    if (!card) {
+      card = node('article',null,container);
+      card.className='node';
+      card.dataset.node=id;
+      node('h3','',card);
+      node('small',id,card);
+      node('span','',card).className='node-status';
+      node('p','',card).className='meta';
+      button('Editar nombre', () => openNodeEditor(id),card).setAttribute('aria-label',`Editar nombre de ${id}`);
+    }
+    const set = (element,value) => {if(element.textContent !== value) element.textContent = value;};
+    set(card.children[0],nodeName(id));
+    const status = displayNodeStatus(id);
+    set(card.children[2],status);
+    card.children[2].classList.toggle('active',status.startsWith('Activo'));
+    set(card.children[3],lastEvent.has(id) ? `Último aviso ${dateText.format(lastEvent.get(id))}` : 'Sin avisos');
+  }
+}
+
+function placeAlertPopup() {
+  if (!popupContext) return;
+  const rect = popupContext.anchor.getBoundingClientRect();
+  const bounds = get('history-scroll').getBoundingClientRect();
+  const viewport = document.documentElement;
+  const {clientWidth: width, clientHeight: height} = viewport;
+  if (popupContext.mode !== 'comment' && (rect.bottom <= 0 || rect.top >= height ||
+      rect.right <= bounds.left || rect.left >= bounds.right)) {
+    closeAlertPopup();
+    return;
+  }
+  const margin = 8;
+  const gap = 5;
+  const {offsetWidth, offsetHeight} = alertPopup;
+  const below = rect.bottom + gap;
+  const top = below + offsetHeight <= height - margin ? below : rect.top - gap - offsetHeight;
+  alertPopup.style.left = `${Math.max(margin, Math.min(rect.right - offsetWidth, width - offsetWidth - margin))}px`;
+  alertPopup.style.top = `${Math.max(margin, Math.min(top, height - offsetHeight - margin))}px`;
+}
+
+function hideAlertPopup() {
+  clearTimeout(popupTimer);
+  const anchor = popupContext?.anchor;
+  if (anchor) {
+    anchor.setAttribute('aria-expanded','false');
+    anchor.removeAttribute('aria-describedby');
+  }
+  popupContext = null;
+  alertPopup.hidden = true;
+  return anchor;
+}
+
+function focusHistoryControl(anchor) {
+  const control = anchor.isConnected ? anchor : [...get('history').querySelectorAll('[data-alert-control]')]
+    .find(button => button.dataset.alertControl === anchor.dataset.alertControl);
+  const filter = anchor.dataset.alertControl.endsWith(':comment') ? 'comment-filter' : 'status-filter';
+  (control || get(filter)).focus({preventScroll:true});
+}
+
+function closeAlertPopup(restoreFocus=false) {
+  const anchor = hideAlertPopup();
+  if (historyChanged && !pointerDown) renderHistory();
+  if (restoreFocus && anchor) focusHistoryControl(anchor);
+}
+
+function openAlertPopup(anchor, alert, mode, pinned=false) {
+  clearTimeout(popupTimer);
+  if (popupContext?.anchor === anchor && popupContext.mode === mode) {
+    popupContext.pinned ||= pinned;
+    return;
+  }
+  hideAlertPopup();
+  popupContext = {anchor, alert, mode, pinned};
+  alertPopup.dataset.mode = mode;
+  get('status-options').hidden = mode !== 'status';
+  get('comment-preview').hidden = mode !== 'preview';
+  get('comment-form').hidden = mode !== 'comment';
+  if (mode === 'comment') get('comment-editor').value = alert.comment || '';
+  if (mode === 'preview') {
+    text('comment-preview',alert.comment);
+    anchor.setAttribute('aria-describedby','comment-preview');
+  }
+  anchor.setAttribute('aria-expanded','true');
+  alertPopup.hidden = false;
+  placeAlertPopup();
+}
+
+function queuePopupClose(event) {
+  if (!popupContext || popupContext.pinned || popupContext.anchor.contains(event.relatedTarget) ||
+      alertPopup.contains(event.relatedTarget)) return;
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(closeAlertPopup,180);
+}
+
+function connectAlertControl(control, alert, mode) {
+  const isStatus = mode === 'status';
+  const written = hasComment(alert);
+  const label = isStatus ? 'Cambiar atención' : written ? 'Editar comentario' : 'Agregar comentario';
+  control.className = 'icon-button';
+  control.classList.toggle('has-comment',!isStatus && written);
+  control.dataset.alertControl = `${alert.id}:${mode}`;
+  control.setAttribute('aria-label',label);
+  control.setAttribute('aria-controls','alert-popup');
+  control.setAttribute('aria-expanded','false');
+  control.title = label;
+  const icon = node('span',isStatus?'⋯':null,control);
+  icon.className = isStatus ? 'change-icon' : 'message-icon';
+  icon.setAttribute('aria-hidden','true');
+  control.addEventListener('pointerenter',event=>{
+    if (event.pointerType === 'mouse' && !popupContext?.pinned && (isStatus || written)) {
+      openAlertPopup(control,alert,isStatus?'status':'preview');
+    }
+  });
+  control.addEventListener('pointerleave',queuePopupClose);
+}
+
+function renderHistory() {
+  hideAlertPopup();
+  historyChanged=false;
+  const pickedDate = get('date').value;
+  const pickedStatus = get('status-filter').value;
+  const pickedComment = get('comment-filter').value;
+  const reportingDay = pickedDate || dateKey(Date.now());
+  const history = [...records.values()];
+  const dailyCount = history.filter(a => dateKey(a.recibido) === reportingDay).length;
+  text('daily',`${pickedDate ? reportingDay.split('-').reverse().join('/') : 'Hoy'} · ${dailyCount} ${dailyCount === 1 ? 'incidencia' : 'incidencias'}`);
+  const list = history.filter(a => (!pickedDate || dateKey(a.recibido) === pickedDate) &&
+    (pickedStatus === 'all' || Boolean(a.attended) === (pickedStatus === 'attended')) &&
+    (pickedComment === 'all' || hasComment(a) === (pickedComment === 'with')))
+    .sort((a,b) => Date.parse(b.recibido)-Date.parse(a.recibido));
+  const pageCount = Math.max(1,Math.ceil(list.length/pageSize));
+  ui.page = Math.min(ui.page,pageCount);
+  const offset = (ui.page-1)*pageSize;
+  const body = get('history');
+  body.replaceChildren();
+  if (!list.length) node('td','Sin alertas para esta selección.',body.insertRow()).colSpan=6;
+  for (const alert of list.slice(offset,offset+pageSize)) {
+    const row = body.insertRow();
+    if (!alert.attended) row.className='pending';
+    for (const value of [dateText.format(new Date(alert.recibido)),zoneName(alert.zona),titleCase(alert.categoria),nodeName(alert.nodo)]) {
+      node('td',value,row).className='record-name';
+    }
+    const box = node('div',null,row.insertCell());
+    box.className='state-actions';
+    node('span',alert.attended?'Atendida':'No atendida',box).className='state-label';
+    const change = button(null,event=>{
+      if (popupContext?.anchor === change && popupContext.pinned) {
+        closeAlertPopup(true);
+        return;
+      }
+      openAlertPopup(change,alert,'status',true);
+      if (event.detail === 0) get(alert.attended?'mark-unattended':'mark-attended').focus();
+    },box);
+    connectAlertControl(change,alert,'status');
+    const comments = node('div',null,row.insertCell());
+    comments.className='comment-actions';
+    const note = button(null,()=>{
+      openAlertPopup(note,alert,'comment',true);
+      get('comment-editor').focus();
+    },comments);
+    connectAlertControl(note,alert,'comment');
+  }
+  text('page-label',list.length?`Mostrando ${offset+1}–${Math.min(offset+pageSize,list.length)} de ${list.length}`:'');
+  const pages=get('pages');
+  pages.replaceChildren();
+  if (pageCount === 1) return;
+  const go = page => { ui.page=page; renderHistory(); };
+  button('Anterior',()=>go(ui.page-1),pages).disabled=ui.page===1;
+  const visible = [...new Set([1,ui.page-1,ui.page,ui.page+1,pageCount])].filter(x=>x>=1&&x<=pageCount).sort((a,b)=>a-b);
+  let previous = 0;
+  for (const number of visible) {
+    if (number-previous>1) node('span','…',pages);
+    const control = button(String(number),()=>go(number),pages);
+    if (number===ui.page) control.setAttribute('aria-current','page');
+    previous=number;
+  }
+  button('Siguiente',()=>go(ui.page+1),pages).disabled=ui.page===pageCount;
+}
+
+function openNodeEditor(id) {
+  closeAlertPopup();
+  editingNode=id;
+  text('edit-title','Editar nombre del dispositivo');
+  text('edit-label','Nombre');
+  get('edit-label').htmlFor='value-editor';
+  const host=get('edit-field');
+  host.replaceChildren();
+  const input=node('input',null,host);
+  input.id='value-editor';
+  input.maxLength=48;
+  input.value=nodeName(id);
+  input.style.width='100%';
+  input.type='text';
+  input.required=true;
+  const dialog=get('edit-dialog');
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open','');
+  input.focus();
+}
+function closeEdit() {
+  const dialog=get('edit-dialog');
+  if (typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open');
+  editingNode=null;
+}
+get('cancel-edit').addEventListener('click',closeEdit);
+get('edit-dialog').addEventListener('close',()=>{editingNode=null;});
+
+function commitAlertChange(field, value) {
+  if (!popupContext) return;
+  popupContext.alert[field] = value;
+  const anchor = hideAlertPopup();
+  if (saveHistory) storeLocal();
+  renderHistory();
+  focusHistoryControl(anchor);
+}
+get('mark-attended').addEventListener('click',()=>commitAlertChange('attended',true));
+get('mark-unattended').addEventListener('click',()=>commitAlertChange('attended',false));
+get('cancel-comment').addEventListener('click',()=>closeAlertPopup(true));
+get('comment-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  commitAlertChange('comment',get('comment-editor').value.trim());
+});
+alertPopup.addEventListener('pointerenter',()=>clearTimeout(popupTimer));
+alertPopup.addEventListener('pointerleave',queuePopupClose);
+document.addEventListener('keydown',event=>{
+  if (event.key === 'Escape' && popupContext) {event.preventDefault();closeAlertPopup(true);}
+});
+for (const type of ['pointerdown','focusin']) document.addEventListener(type,event=>{
+  if (popupContext && !popupContext.anchor.contains(event.target) && !alertPopup.contains(event.target)) closeAlertPopup();
+});
+window.addEventListener('resize',placeAlertPopup);
+window.addEventListener('scroll',placeAlertPopup,true);
+
+get('history').addEventListener('pointerdown',()=>{pointerDown=true;});
+function releasePointer() {
+  pointerDown=false;
+  setTimeout(()=>{
+    if(historyChanged && !pointerDown && !popupContext) renderHistory();
+  },0);
+}
+window.addEventListener('pointerup',releasePointer);
+window.addEventListener('pointercancel',releasePointer);
+window.addEventListener('blur',releasePointer);
+get('edit-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if (!editingNode) return;
+  const input=get('value-editor');
+  const value=input.value.trim();
+  if (!value) {input.focus();return;}
+  labels.set(editingNode,value);
+  closeEdit();storeLocal();renderNodes();renderHistory();
+});
+
+async function request(url, options = {}) {
+  const abort=new AbortController();
+  const timeout=setTimeout(()=>abort.abort(),5000);
+  try {
+    const response=await fetch(url,{cache:'no-store',signal:abort.signal,...options});
+    const data=await response.json();
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  } finally {clearTimeout(timeout);}
+}
+function showMode(source, active) {
+  const demo = source==='sintetico' || source==='archivo';
+  get('mode').classList.toggle('demo',demo);
+  text('mode',!active?'Receptor no disponible':demo?'Demostración':'Receptor conectado');
+  if (demo && active) text('connection','Datos de prueba');
+  else text('connection',active?'Recepción de avisos en vivo':'Conexión con el receptor interrumpida');
+}
+async function refresh() {
+  if (fileMode || readInProgress) return;
+  readInProgress=true;
+  try {
+    const data=await request('/api/estado');
+    ui.connected=true;
+    ui.source=data.modo;
+    showMode(ui.source,true);
+    get('demo-buttons').hidden=ui.source!=='sintetico';
+    get('wav-form').hidden=data.modelo_pc!=='entrenado_wav' || ui.source==='sintetico';
+    get('pruebas').hidden=get('demo-buttons').hidden&&get('wav-form').hidden;
+    if (Array.isArray(data.nodos)) for (const signal of data.nodos) {
+      const when=Date.parse(signal.ultima_senal);
+      if (typeof signal.id==='string' && Number.isFinite(when)) presence.set(signal.id,when);
+    }
+    const events = Array.isArray(data.eventos) ? data.eventos : [];
+    nodesWithReceivedAlerts = new Set(events
+      .filter(event => validEvent(event) && Object.hasOwn(configuredNodes,event.nodo))
+      .map(event => event.nodo));
+    ingest(events,wasConnected);
+    wasConnected=true;
+    renderNodes();
+  } catch {
+    ui.connected=false;
+    showMode(ui.source,false);
+    renderNodes();
+  } finally { readInProgress=false; }
+}
+function sample(index,time) {
+  const number=index%2+1;
+  return {id:`muestra-${time}-${index}`,nodo:`esp32-${number}`,zona:`zona-${number}`,categoria:number===1?'grito':'llanto',recibido:new Date(time).toISOString()};
+}
+get('demo-alert').addEventListener('click',async event=>{
+  const control=event.currentTarget;
+  const zone=get('demo-zone').value;
+  const pattern=get('demo-pattern').value;
+  if (fileMode) {
+    if (pattern==='contraste') {text('test-status','La señal de otros sonidos no generó un aviso.');return;}
+    const alert=sample(ui.demoNode++,Date.now());
+    ingest([{...alert, zona:zone, categoria:pattern, nodo:`esp32-${zone.slice(5)}`}],true);
+    get('date').value='';get('status-filter').value='all';get('comment-filter').value='all';ui.page=1;
+    renderNodes();renderHistory();text('test-status','Aviso simulado añadido.');
+    return;
+  }
+  if (!ui.connected || ui.source!=='sintetico') return;
+  control.disabled=true;
+  try {
+    const result=await request('/api/demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zona:zone,patron:pattern})});
+    text('test-status',`${result.alertas} aviso generado.`);await refresh();
+  } catch (error) {text('test-status',error.message);}
+  finally {control.disabled=false;}
+});
+get('demo-heartbeat').addEventListener('click',()=>{
+  if (fileMode || ui.source==='sintetico') {presence.set('esp32-2',Date.now());renderNodes();text('test-status','Señal de prueba recibida.');}
+});
+get('wav-form').addEventListener('submit', async event=>{
+  event.preventDefault();
+  const file=get('wav').files[0];
+  if (!file) return;
+  event.submitter.disabled=true;
+  try {
+    const r=await request('/api/wav',{method:'POST',headers:{'Content-Type':'audio/wav','X-Zona':get('wav-zone').value},body:file});
+    text('test-status',`${r.ventanas} ventanas analizadas · ${r.alertas} avisos.`);await refresh();
+  } catch (error) {text('test-status',error.message);}
+  finally {event.submitter.disabled=false;}
+});
+get('save-local').checked=saveHistory;
+get('save-local').addEventListener('change',event=>{
+  const wasSaving=saveHistory;
+  saveHistory=event.currentTarget.checked;
+  if (!storeLocal()) {saveHistory=wasSaving;event.currentTarget.checked=wasSaving;return;}
+  text('options-status',saveHistory?'El historial se guarda en este navegador.':'Historial guardado desactivado. Los avisos visibles siguen durante esta sesión.');
+});
+get('notifications').addEventListener('change',async event=>{
+  alertNotifications=event.currentTarget.checked;
+  if (!alertNotifications) {get('notice').hidden=true;text('options-status','Avisos emergentes desactivados.');return;}
+  let desktop=false;
+  if (window.isSecureContext && typeof Notification !== 'undefined') {
+    try {desktop=await Notification.requestPermission()==='granted';} catch {desktop=false;}
+  }
+  if (alertNotifications) text('options-status',desktop?'Avisos en el panel y notificaciones del navegador activados.':'Avisos activados dentro del panel.');
+});
+function filterChange(){ui.page=1;renderHistory();}
+get('date').addEventListener('change',filterChange);
+get('status-filter').addEventListener('change',filterChange);
+get('comment-filter').addEventListener('change',filterChange);
+get('today').addEventListener('click',()=>{get('date').value=dateKey(Date.now());filterChange();});
+get('all-dates').addEventListener('click',()=>{get('date').value='';filterChange();});
+
+if (fileMode) {
+  showMode('archivo',true);
+  get('pruebas').hidden=false;get('demo-buttons').hidden=false;
+  presence.set('esp32-1',Date.now());
+  if (records.size===0) {
+    const base=Date.now();
+    const samples=Array.from({length:46},(_,i)=>sample(i,base-(Math.floor(i/24)*86400000)-(i+1)*3000));
+    ingest(samples,false);
+    for (const [i,event] of [...records.values()].entries()) if (i%4===0) event.attended=true;
+    if (saveHistory) storeLocal();
+  }
+} else { refresh(); setInterval(refresh,1500); }
+renderNodes();renderHistory();setInterval(renderNodes,5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+menu "Nodo acustico de tesis"
+
+config TESIS_NODE
+    int "Numero de nodo y zona"
+    range 1 2
+    default 1
+
+config TESIS_MIN_SCORE_PERCENT
+    int "Umbral del clasificador (porcentaje)"
+    range 1 100
+    default 65
+
+config TESIS_CAPTURE_MIC
+    bool "Activar captura I2S del microfono"
+    default n
+
+config TESIS_CRY_AUGMENTED
+    bool "Activar llanto reforzado (prueba de banco)"
+    depends on TESIS_CAPTURE_MIC
+    default n
+    help
+        Prueba dos modelos de llanto con confirmacion temporal. El umbral
+        del clasificador se sigue aplicando al grito.
+
+config TESIS_WIFI
+    bool "Enviar alertas por Wi-Fi"
+    default n
+
+if TESIS_WIFI
+
+config TESIS_WIFI_SSID
+    string "Nombre de la red Wi-Fi"
+    default ""
+
+config TESIS_WIFI_PASSWORD
+    string "Clave de la red Wi-Fi"
+    default ""
+
+config TESIS_HTTP_URL
+    string "URL del receptor incluida la ruta /api/alertas"
+    default "http://192.168.1.100:8000/api/alertas"
+
+config TESIS_HTTP_TOKEN
+    string "Token del receptor"
+    default ""
+
+endif
+
+endmenu

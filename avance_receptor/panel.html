@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alertas acústicas por zona</title>
+<style>
+  :root {color-scheme:light; font-family:system-ui,sans-serif; color:#17243b; background:#f3f6fa}
+  body {margin:0}
+  main {max-width:60rem; margin:auto; padding:2rem 1rem 3rem}
+  header {margin-bottom:1.5rem}
+  h1 {font-size:clamp(1.8rem,5vw,2.8rem); line-height:1.1; margin:.35rem 0 .75rem}
+  h2 {font-size:1.2rem; margin:0 0 .65rem}
+  p {margin:.45rem 0; line-height:1.5}
+  .kicker {font-size:.86rem; font-weight:750; color:#405d86}
+  .card {background:white; border:1px solid #d5deeb; border-radius:.9rem; padding:1rem 1.2rem; margin:0 0 1rem}
+  .demo {background:#fff7de; border-color:#e1c777}
+  label {font-weight:650; display:block; margin:.7rem 0 .35rem}
+  .actions {display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:.8rem}
+  button, select, input {font:inherit}
+  button, select {padding:.45rem .7rem; border-radius:.45rem; border:1px solid #587297}
+  button {cursor:pointer; background:#254b82; color:#fff}
+  button:disabled {opacity:.65; cursor:wait}
+  button:focus-visible, select:focus-visible, input:focus-visible {outline:3px solid #457dce; outline-offset:2px}
+  .table-wrap {overflow-x:auto}
+  table {width:100%; border-collapse:collapse}
+  th, td {padding:.65rem .5rem; text-align:left; vertical-align:middle; border-bottom:1px solid #e2e8f0; white-space:nowrap}
+  .empty {color:#4e5f78}
+  #feedback {min-height:1.4rem}
+  [hidden] {display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">TESIS UPAO · PROTOTIPO ACÚSTICO</p>
+    <h1>Alertas acústicas por zona</h1>
+    <p>Registro de eventos detectados y reconocimiento de alertas.</p>
+  </header>
+  <section id="input-panel" class="card" hidden aria-labelledby="input-title">
+    <h2 id="input-title">Prueba desde la computadora</h2>
+    <p id="mode-description"></p>
+    <label for="zone">Zona de prueba</label>
+    <select id="zone"><option value="zona-1">Zona 1</option><option value="zona-2">Zona 2</option></select>
+    <div id="demo-actions" class="actions" hidden>
+      <button data-pattern="grito">Patrón A</button>
+      <button data-pattern="llanto">Patrón B</button>
+      <button data-pattern="contraste">Patrón de contraste</button>
+    </div>
+    <form id="wav-actions" hidden>
+      <label for="wav">Archivo WAV</label>
+      <input id="wav" type="file" accept=".wav,audio/wav" required>
+      <div class="actions"><button type="submit">Analizar WAV</button></div>
+    </form>
+    <p id="feedback" role="status"></p>
+  </section>
+  <section class="card" aria-labelledby="events-title">
+    <h2 id="events-title">Alertas recibidas</h2>
+    <p id="service-message" role="status"></p>
+    <p class="empty" id="empty">Todavía no hay alertas.</p>
+    <div class="table-wrap">
+      <table id="events-table" hidden>
+        <thead><tr><th scope="col">Hora local</th><th scope="col">Zona</th><th scope="col">Evento</th><th scope="col">Nodo</th><th scope="col">Modelo</th><th scope="col">Estado</th></tr></thead>
+        <tbody id="events"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const text = (id, value) => { get(id).textContent = value; };
+const zoneName = value => ({"zona-1":"Zona 1", "zona-2":"Zona 2"})[value] || value;
+const eventName = value => ({grito:"Grito", llanto:"Llanto"})[value] || value;
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Error en la solicitud.");
+  return data;
+}
+
+function render(data) {
+  const synthetic = data.modo === "sintetico";
+  const wav = data.modelo_pc === "entrenado_wav";
+  get("input-panel").hidden = !synthetic && !wav;
+  get("input-panel").classList.toggle("demo", synthetic);
+  get("demo-actions").hidden = !synthetic;
+  get("wav-actions").hidden = !wav;
+  text("mode-description", synthetic
+    ? "Prueba con señales artificiales. A y B verifican el recorrido de las alertas. El patrón de contraste sirve para comprobar que el panel no emite una alerta de fondo."
+    : "Analiza el WAV en memoria con el modelo entrenado. El panel conserva temporalmente los metadatos de las alertas.");
+  get("events-table").hidden = data.eventos.length === 0;
+  get("empty").hidden = data.eventos.length !== 0;
+  const body = get("events");
+  const signature = JSON.stringify(data.eventos);
+  if (body.dataset.signature === signature) return;
+  body.dataset.signature = signature;
+  body.replaceChildren();
+  for (const event of data.eventos) {
+    const row = body.insertRow();
+    for (const value of [
+      new Date(event.recibido).toLocaleTimeString("es-PE"),
+      zoneName(event.zona), eventName(event.categoria), event.nodo,
+      event.origen_modelo === "sintetico" ? "Sintético" : "Entrenado con WAV",
+    ]) {
+      row.insertCell().textContent = value;
+    }
+    const state = row.insertCell();
+    if (event.reconocido) {
+      state.textContent = "Reconocida";
+    } else {
+      const button = document.createElement("button");
+      button.textContent = "Reconocer";
+      button.setAttribute("aria-label", `Reconocer ${eventName(event.categoria)} en ${zoneName(event.zona)}`);
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await request(`/api/reconocer/${event.id}`, {method:"POST"});
+          await refresh();
+        } catch (error) {
+          text("service-message", error.message);
+          button.disabled = false;
+        }
+      });
+      state.append(button);
+    }
+  }
+}
+
+async function refresh() {
+  try {
+    render(await request("/api/estado"));
+    text("service-message", "");
+  } catch (error) {
+    text("service-message", error.message);
+  }
+}
+async function run(button, url, options) {
+  button.disabled = true;
+  text("feedback", "Analizando…");
+  try {
+    const result = await request(url, options);
+    text("feedback", `${result.ventanas} ventana(s) analizada(s) · ${result.alertas} alerta(s).`);
+    await refresh();
+  } catch (error) {
+    text("feedback", error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+document.querySelectorAll("[data-pattern]").forEach(button => {
+  button.addEventListener("click", () => run(button, "/api/demo", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({zona:get("zone").value, patron:button.dataset.pattern}),
+  }));
+});
+get("wav-actions").addEventListener("submit", event => {
+  event.preventDefault();
+  const file = get("wav").files[0];
+  if (!file) return;
+  run(event.submitter, "/api/wav", {
+    method:"POST", headers:{"Content-Type":"audio/wav", "X-Zona":get("zone").value}, body:file,
+  });
+});
+refresh();
+setInterval(refresh, 1200);
+</script>
+</body>
+</html>
