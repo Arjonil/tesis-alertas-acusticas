@@ -29,6 +29,15 @@ El 17 de diciembre de 2026 se comprobó el envío de avisos desde los dos nodos 
 2. Abre `http://127.0.0.1:8000` en la computadora receptora. El panel registra avisos por zona y permite marcar su atención y añadir comentarios.
 3. Conecta la computadora y los dos nodos a la misma red. Si el equipo receptor usa un firewall, permite TCP de entrada al puerto local 8000 desde las IP de los dos ESP32.
 
+### Receptores de demostración
+
+El repositorio incluye las fuentes de dos receptores alternativos que reciben los mismos metadatos HTTP de los ESP32. Las pruebas automatizadas comprobaron la recepción de avisos simulados de ambas zonas y su registro. La prueba de banco con los ESP32 físicos se hizo con el receptor en Python.
+
+- **Windows x64.** El ejecutable abre el panel local desde el navegador. Al iniciarlo por primera vez se configura el token del receptor. Con la misma PC y la misma IP, los ESP32 conservan su URL actual.
+- **Android.** La app recibe los avisos y muestra el panel en el celular. Configura el mismo token y usa la URL del celular como destino del ESP32. Mantén la app abierta durante la demostración.
+
+[Fuentes, configuración y comprobaciones de ambos receptores](Fuentes_receptores_Android_Windows.zip). El archivo contiene el código y las pruebas de los dos receptores.
+
 ### Firmware
 
 1. Abre `nodo_esp32/` en una terminal de ESP-IDF 6.1. En una copia nueva, ejecuta `idf.py set-target esp32s3`.
